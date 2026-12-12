@@ -46,6 +46,68 @@ void main() {
       }
       expect(results, ['a', 'b']);
     });
+
+    test('Capacity of 1 always keeps only the latest item', () {
+      final buffer = EventRingBuffer<int>(1);
+
+      buffer.add(1);
+      expect(buffer.isFull, isTrue);
+      expect(buffer.toList(), [1]);
+
+      // Every new add overwrites the single slot
+      buffer.add(2);
+      expect(buffer.length, 1);
+      expect(buffer.toList(), [2]);
+
+      buffer.add(3);
+      expect(buffer.toList(), [3]);
+    });
+
+    test('addAll with more items than capacity keeps the newest items', () {
+      final buffer = EventRingBuffer<int>(3);
+
+      buffer.addAll([1, 2, 3, 4, 5]);
+
+      expect(buffer.length, 3);
+      expect(buffer.isFull, isTrue);
+      expect(buffer.toList(), [3, 4, 5]);
+    });
+
+    test('clear followed by add starts fresh and still wraps correctly', () {
+      final buffer = EventRingBuffer<int>(3);
+      buffer.addAll([1, 2, 3, 4]);
+
+      buffer.clear();
+      expect(buffer.isEmpty, isTrue);
+      expect(buffer.length, 0);
+      expect(buffer.toList(), isEmpty);
+
+      buffer.add(10);
+      expect(buffer.length, 1);
+      expect(buffer.toList(), [10]);
+
+      // Fill past capacity again to confirm wraparound works after clear
+      buffer.addAll([11, 12, 13]);
+      expect(buffer.toList(), [11, 12, 13]);
+    });
+
+    test('iterator.current throws StateError before moveNext', () {
+      final buffer = EventRingBuffer<int>(2)..add(1);
+      final it = buffer.iterator;
+
+      expect(() => it.current, throwsStateError);
+    });
+
+    test('iterator.current throws StateError after iteration finishes', () {
+      final buffer = EventRingBuffer<int>(2)..addAll([1, 2]);
+      final it = buffer.iterator;
+
+      expect(it.moveNext(), isTrue);
+      expect(it.moveNext(), isTrue);
+      expect(it.moveNext(), isFalse); // iteration is over
+
+      expect(() => it.current, throwsStateError);
+    });
   });
 
   group('RedactionEngine Tests', () {
